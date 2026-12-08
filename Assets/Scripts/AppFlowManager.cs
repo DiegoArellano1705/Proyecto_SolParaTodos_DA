@@ -37,6 +37,7 @@ public class AppFlowManager : MonoBehaviour
     public UnityEvent onSplashCompleted;
 
     public static bool IsIntroActive { get; private set; } = true;
+    public static bool SkipIntroOnNextLoad = false;
 
     public static Sprite RuntimeGlassPillSprite { get; private set; }
     public static Sprite RuntimeCircleKnobSprite { get; private set; }
@@ -914,6 +915,16 @@ public class AppFlowManager : MonoBehaviour
 
     private void Start()
     {
+        if (SkipIntroOnNextLoad)
+        {
+            SkipIntroOnNextLoad = false;
+            IsIntroActive = false;
+            if (mainUIPanel != null) mainUIPanel.SetActive(true);
+            if (splashPanel != null) splashPanel.SetActive(false);
+            onSplashCompleted?.Invoke();
+            return;
+        }
+
         StartCoroutine(IntroSequenceRoutine());
     }
 

@@ -5,6 +5,7 @@ using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Controlador de cámara 360° interactivo para SolParaTodos (URP / Android).
@@ -73,6 +74,7 @@ public class CameraController : MonoBehaviour
     private Slider[] cachedSliders;
     private Button modeToggleButton;
     private Button walkwayToggleButton;
+    private Button arModeButton;
     private Text walkwayButtonText;
     private GameObject walkwayDock;
     private Slider walkwaySlider;
@@ -277,6 +279,59 @@ public class CameraController : MonoBehaviour
         {
             walkwayToggleButton.onClick.RemoveListener(ToggleWalkwayMode);
             walkwayToggleButton.onClick.AddListener(ToggleWalkwayMode);
+        }
+
+        // 1b. Botón "Usar AR" en la esquina superior izquierda
+        Transform existingArBtn = mainUI.Find("Btn_UsarAR");
+        if (existingArBtn == null)
+        {
+            GameObject arBtnGO = new GameObject("Btn_UsarAR");
+            arBtnGO.transform.SetParent(mainUI, false);
+            RectTransform rtAr = arBtnGO.AddComponent<RectTransform>();
+            rtAr.anchorMin = new Vector2(0f, 1f);
+            rtAr.anchorMax = new Vector2(0f, 1f);
+            rtAr.pivot = new Vector2(0f, 1f);
+            rtAr.anchoredPosition = new Vector2(28f, -22f);
+            rtAr.sizeDelta = new Vector2(185f, 48f);
+
+            Image imgAr = arBtnGO.AddComponent<Image>();
+            imgAr.sprite = pillSprite;
+            imgAr.type = Image.Type.Sliced;
+            imgAr.color = new Color(0.05f, 0.42f, 0.34f, 0.94f);
+
+            Outline outlineAr = arBtnGO.AddComponent<Outline>();
+            outlineAr.effectColor = new Color(0.18f, 0.95f, 0.78f, 0.90f);
+            outlineAr.effectDistance = new Vector2(1.5f, -1.5f);
+
+            arModeButton = arBtnGO.AddComponent<Button>();
+            arModeButton.targetGraphic = imgAr;
+
+            GameObject arTxtGO = new GameObject("Text");
+            arTxtGO.transform.SetParent(arBtnGO.transform, false);
+            RectTransform rtArTxt = arTxtGO.AddComponent<RectTransform>();
+            rtArTxt.anchorMin = Vector2.zero;
+            rtArTxt.anchorMax = Vector2.one;
+            rtArTxt.offsetMin = new Vector2(8f, 2f);
+            rtArTxt.offsetMax = new Vector2(-8f, -2f);
+
+            Text arTxt = arTxtGO.AddComponent<Text>();
+            arTxt.text = "📱 Usar AR";
+            arTxt.font = boldFont;
+            arTxt.fontSize = 16;
+            arTxt.fontStyle = FontStyle.Bold;
+            arTxt.alignment = TextAnchor.MiddleCenter;
+            arTxt.color = Color.white;
+            arTxt.raycastTarget = false;
+        }
+        else
+        {
+            arModeButton = existingArBtn.GetComponent<Button>();
+        }
+
+        if (arModeButton != null)
+        {
+            arModeButton.onClick.RemoveListener(OpenARMode);
+            arModeButton.onClick.AddListener(OpenARMode);
         }
 
         // 2. Barra flotante para desplazarse a lo largo del pasillo amarillo
@@ -526,6 +581,11 @@ public class CameraController : MonoBehaviour
                 isInteractingWithUI = true;
                 ToggleWalkwayMode();
             }
+            else if (IsPointInsideElement(arModeButton != null ? arModeButton.GetComponent<RectTransform>() : null, pointerPos, 8f))
+            {
+                isInteractingWithUI = true;
+                OpenARMode();
+            }
             else if (IsPointInsideElement(energyFlowToggle != null ? energyFlowToggle.GetComponent<RectTransform>() : null, pointerPos, 8f))
             {
                 isInteractingWithUI = true;
@@ -584,6 +644,11 @@ public class CameraController : MonoBehaviour
         {
             energyController.ToggleEnergyFlow();
         }
+    }
+
+    public void OpenARMode()
+    {
+        SceneManager.LoadScene("ARScene");
     }
 
     public void NotifyEnergyToggleChanged()

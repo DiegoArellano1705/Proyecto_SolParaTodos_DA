@@ -57,10 +57,10 @@ public static class SolParaTodosAutoSetup
         PlayerSettings.Android.renderOutsideSafeArea = false;
         PlayerSettings.Android.startInFullscreen = true;
 
-        // 3. Compatibilidad universal ARMv7 (32 bits) + ARM64 (64 bits) y Android 6.0+ (API 23)
+        // 3. Compatibilidad universal ARMv7 (32 bits) + ARM64 (64 bits) y Android 8.0+ (API 26 para ARCore)
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
-        PlayerSettings.Android.bundleVersionCode = 3;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+        PlayerSettings.Android.bundleVersionCode = 4;
 
         AssetDatabase.SaveAssets();
         Debug.Log("<color=green><b>[SolParaTodos]</b> Configuración Android aplicada en memoria: OpenGLES3 (sin bug de Vulkan), Landscape fijo, ResizeableActivity=OFF, ARMv7+ARM64.</color>");
