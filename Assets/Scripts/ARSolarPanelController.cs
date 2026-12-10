@@ -34,6 +34,7 @@ public class ARSolarPanelController : MonoBehaviour
     [SerializeField] private ARSession arSession;
     [SerializeField] private XROrigin xrOrigin;
     [SerializeField] private ARTrackedImageManager trackedImageManager;
+    [SerializeField] private XRReferenceImageLibrary referenceImageLibrary;
     [SerializeField] private ARPlaneManager planeManager;
     [SerializeField] private ARRaycastManager raycastManager;
     [SerializeField] private Camera arCamera;
@@ -60,6 +61,7 @@ public class ARSolarPanelController : MonoBehaviour
 
     // Instancia colocada del panel solar y sus 4 capas
     private GameObject placedPanelInstance;
+    private Vector3 placedSurfaceAnchor;
     private Transform mallaMetalica;
     private Transform panelCristal;
     private Transform celdaCaptadora;
@@ -94,6 +96,7 @@ public class ARSolarPanelController : MonoBehaviour
     private bool isDraggingSlider = false;
     private bool wasPointerDown = false;
     private Vector2 lastPointerPos;
+    private float sceneEnterTime = 0f;
 
     private static readonly string[] LayerTitles =
     {
@@ -113,6 +116,7 @@ public class ARSolarPanelController : MonoBehaviour
 
     private void Awake()
     {
+        sceneEnterTime = Time.unscaledTime;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.autorotateToPortrait = false;
         Screen.autorotateToPortraitUpsideDown = false;
@@ -128,10 +132,26 @@ public class ARSolarPanelController : MonoBehaviour
 #endif
 
         ResolveARReferences();
+        EnsureTrackedImageLibraryBound();
         EnsureEventSystem();
         InitResources();
         BuildARUI();
         CreatePlacementReticle();
+    }
+
+    private void EnsureTrackedImageLibraryBound()
+    {
+        if (trackedImageManager != null && referenceImageLibrary != null)
+        {
+            if (trackedImageManager.referenceLibrary == null)
+            {
+                trackedImageManager.referenceLibrary = referenceImageLibrary;
+            }
+            if (!trackedImageManager.enabled)
+            {
+                trackedImageManager.enabled = true;
+            }
+        }
     }
 
     private void OnEnable()
@@ -275,11 +295,11 @@ public class ARSolarPanelController : MonoBehaviour
 
         if (planeManager != null)
         {
-            bool showPlanes = (nextState == ARFlowState.ReadyToPlace);
-            planeManager.enabled = true;
+            bool detectAndShowPlanes = (nextState == ARFlowState.ReadyToPlace);
+            planeManager.enabled = detectAndShowPlanes;
             foreach (ARPlane plane in planeManager.trackables)
             {
-                if (plane != null) plane.gameObject.SetActive(showPlanes);
+                if (plane != null) plane.gameObject.SetActive(detectAndShowPlanes);
             }
         }
 
@@ -391,6 +411,9 @@ public class ARSolarPanelController : MonoBehaviour
 
     public void OnBackToCourtyardClicked()
     {
+        // Evitar que un toque residual al entrar desde SampleScene dispare el botón de regreso
+        if (Time.unscaledTime - sceneEnterTime < 0.8f) return;
+
         AppFlowManager.SkipIntroOnNextLoad = true;
         SceneManager.LoadScene("SampleScene");
     }
@@ -421,6 +444,13 @@ public class ARSolarPanelController : MonoBehaviour
             placedPanelInstance.transform.position = worldPos;
         }
 
+        // Asegurar capas en 0% antes de medir bounds para centrar al milímetro sobre el círculo azul
+        if (layersSlider != null)
+        {
+            layersSlider.SetValueWithoutNotify(0f);
+        }
+        OnLayersSliderChanged(0f);
+
         // Orientar el panel hacia el usuario manteniendo la base apoyada sobre el plano horizontal
         if (arCamera != null)
         {
@@ -434,17 +464,12 @@ public class ARSolarPanelController : MonoBehaviour
             }
         }
 
-        // Ajustar altura para que la base descanse exactamente sobre la mesa/piso
-        AlignBottomToSurface(placedPanelInstance, worldPos.y);
-
-        if (layersSlider != null)
-        {
-            layersSlider.SetValueWithoutNotify(0f);
-            OnLayersSliderChanged(0f);
-        }
+        // Centrar exactamente X, Y y Z del panel sobre el centro del círculo azul (corrige pivote desplazado del FBX)
+        AlignPanelToSurfaceCenter(placedPanelInstance, worldPos);
+        placedSurfaceAnchor = worldPos;
     }
 
-    private void AlignBottomToSurface(GameObject panelGO, float surfaceY)
+    private void AlignPanelToSurfaceCenter(GameObject panelGO, Vector3 targetSurfacePos)
     {
         Renderer[] renderers = panelGO.GetComponentsInChildren<Renderer>(true);
         if (renderers == null || renderers.Length == 0) return;
@@ -455,8 +480,10 @@ public class ARSolarPanelController : MonoBehaviour
             if (renderers[i] != null) combined.Encapsulate(renderers[i].bounds);
         }
 
-        float deltaY = surfaceY - combined.min.y;
-        panelGO.transform.position += new Vector3(0f, deltaY, 0f);
+        float deltaX = targetSurfacePos.x - combined.center.x;
+        float deltaY = targetSurfacePos.y - combined.min.y;
+        float deltaZ = targetSurfacePos.z - combined.center.z;
+        panelGO.transform.position += new Vector3(deltaX, deltaY, deltaZ);
     }
 
     private void BindPanelLayers(Transform root)
@@ -547,7 +574,7 @@ public class ARSolarPanelController : MonoBehaviour
             if (!isDraggingSlider && !IsPointNearRect(repositionButtonGO != null ? repositionButtonGO.GetComponent<RectTransform>() : null, pointerPos, 15f))
             {
                 float dx = pointerPos.x - lastPointerPos.x;
-                placedPanelInstance.transform.Rotate(Vector3.up, -dx * 0.35f, Space.World);
+                placedPanelInstance.transform.RotateAround(placedSurfaceAnchor, Vector3.up, -dx * 0.35f);
             }
             lastPointerPos = pointerPos;
         }
@@ -717,7 +744,7 @@ public class ARSolarPanelController : MonoBehaviour
         Image scanImg = scanFrameOverlay.AddComponent<Image>();
         scanImg.sprite = pillSprite;
         scanImg.type = Image.Type.Sliced;
-        scanImg.color = new Color(0.0f, 0.84f, 1.0f, 0.10f);
+        scanImg.color = new Color(0.0f, 0.84f, 1.0f, 0.03f);
         scanImg.raycastTarget = false;
 
         Outline scanOutline = scanFrameOverlay.AddComponent<Outline>();

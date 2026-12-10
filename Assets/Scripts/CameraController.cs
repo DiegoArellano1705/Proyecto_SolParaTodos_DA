@@ -583,8 +583,9 @@ public class CameraController : MonoBehaviour
             }
             else if (IsPointInsideElement(arModeButton != null ? arModeButton.GetComponent<RectTransform>() : null, pointerPos, 8f))
             {
+                // Solo bloquear giro de cámara; el Button.onClick dispara OpenARMode() al soltar el dedo
+                // para evitar que el toque siga activo sobre el botón "Volver al Patio 3D" de ARScene.
                 isInteractingWithUI = true;
-                OpenARMode();
             }
             else if (IsPointInsideElement(energyFlowToggle != null ? energyFlowToggle.GetComponent<RectTransform>() : null, pointerPos, 8f))
             {

@@ -117,12 +117,18 @@ public static class SolParaTodosARSetup
         ARRaycastManager raycastManager = xrOriginGO.AddComponent<ARRaycastManager>();
 
         ARTrackedImageManager imageManager = xrOriginGO.AddComponent<ARTrackedImageManager>();
+        imageManager.referenceLibrary = imageLibrary;
+        imageManager.requestedMaxNumberOfMovingImages = 1;
         SerializedObject soImgMgr = new SerializedObject(imageManager);
         SerializedProperty libProp = soImgMgr.FindProperty("m_SerializedLibrary");
         if (libProp != null) libProp.objectReferenceValue = imageLibrary;
         SerializedProperty maxMovingProp = soImgMgr.FindProperty("m_MaxNumberOfMovingImages");
         if (maxMovingProp != null) maxMovingProp.intValue = 1;
-        soImgMgr.ApplyModifiedProperties();
+        soImgMgr.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(imageManager);
+
+        // Desactivar PlaneManager al inicio para que no aparezcan planos azules antes de escanear el logo
+        planeManager.enabled = false;
 
         // 4.5 EventSystem (Input System nuevo)
         GameObject esGO = new GameObject("EventSystem");
@@ -137,13 +143,15 @@ public static class SolParaTodosARSetup
         soCtrl.FindProperty("arSession").objectReferenceValue = arSession;
         soCtrl.FindProperty("xrOrigin").objectReferenceValue = xrOrigin;
         soCtrl.FindProperty("trackedImageManager").objectReferenceValue = imageManager;
+        soCtrl.FindProperty("referenceImageLibrary").objectReferenceValue = imageLibrary;
         soCtrl.FindProperty("planeManager").objectReferenceValue = planeManager;
         soCtrl.FindProperty("raycastManager").objectReferenceValue = raycastManager;
         soCtrl.FindProperty("arCamera").objectReferenceValue = arCam;
         soCtrl.FindProperty("solarPanelPrefab").objectReferenceValue = solarPanelPrefab;
         soCtrl.ApplyModifiedProperties();
 
-        // 5. Guardar ARScene.unity
+        // 5. Marcar escena como sucia y guardar ARScene.unity
+        EditorSceneManager.MarkSceneDirty(arScene);
         EditorSceneManager.SaveScene(arScene, ARScenePath);
 
         // 6. Registrar SampleScene y ARScene en EditorBuildSettings
