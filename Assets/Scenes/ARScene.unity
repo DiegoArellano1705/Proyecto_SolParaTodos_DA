@@ -1167,6 +1167,9 @@ MonoBehaviour:
   raycastManager: {fileID: 220864631}
   arCamera: {fileID: 1586671402}
   solarPanelPrefab: {fileID: 4908880706226778659, guid: 7698d1e0fe1041743b4a753d4af3a379, type: 3}
+  inversorPrefab: {fileID: 919132149155446097, guid: 62150acc054177843a1324552e0acb3b, type: 3}
+  bateriaPrefab: {fileID: 919132149155446097, guid: a6b1d5c06ead89a46844dbb587cbce54, type: 3}
+  viviendaPrefab: {fileID: 919132149155446097, guid: cabd1bce0ac71e84ab798f4dcbafd2ba, type: 3}
   placedPanelScale: 0.22
   topDisplacement: 0.85
   midDisplacement: 0.52

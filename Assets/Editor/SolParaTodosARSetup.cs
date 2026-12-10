@@ -148,6 +148,9 @@ public static class SolParaTodosARSetup
         soCtrl.FindProperty("raycastManager").objectReferenceValue = raycastManager;
         soCtrl.FindProperty("arCamera").objectReferenceValue = arCam;
         soCtrl.FindProperty("solarPanelPrefab").objectReferenceValue = solarPanelPrefab;
+        soCtrl.FindProperty("inversorPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DocumentosFBX/inversor_solar.fbx");
+        soCtrl.FindProperty("bateriaPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DocumentosFBX/bateria_solar.fbx");
+        soCtrl.FindProperty("viviendaPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DocumentosFBX/casa_pueblo.fbx");
         soCtrl.ApplyModifiedProperties();
 
         // 5. Marcar escena como sucia y guardar ARScene.unity

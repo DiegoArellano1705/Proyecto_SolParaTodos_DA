@@ -26,8 +26,10 @@ public class ARSolarPanelController : MonoBehaviour
     private enum ARFlowState
     {
         ScanningLogo,
+        ChooseMode,
         ReadyToPlace,
-        InspectingPanel
+        InspectingPanel,
+        BlockLabMode
     }
 
     [Header("Referencias AR Foundation")]
@@ -39,8 +41,11 @@ public class ARSolarPanelController : MonoBehaviour
     [SerializeField] private ARRaycastManager raycastManager;
     [SerializeField] private Camera arCamera;
 
-    [Header("Prefab de Celda Solar")]
+    [Header("Prefabs de los Elementos Solares")]
     [SerializeField] private GameObject solarPanelPrefab;
+    [SerializeField] private GameObject inversorPrefab;
+    [SerializeField] private GameObject bateriaPrefab;
+    [SerializeField] private GameObject viviendaPrefab;
 
     [Tooltip("Escala del panel solar al colocarse sobre una mesa o el piso (metros).")]
     [SerializeField] private float placedPanelScale = 0.22f;
@@ -77,6 +82,8 @@ public class ARSolarPanelController : MonoBehaviour
     private Text statusBannerText;
     private Image statusBannerBg;
     private GameObject scanFrameOverlay;
+    private GameObject modeMenuOverlay;
+    private GameObject switchModesButtonGO;
     private GameObject placeButtonGO;
     private Button placeButton;
     private Text placeButtonText;
@@ -85,6 +92,9 @@ public class ARSolarPanelController : MonoBehaviour
     private Slider layersSlider;
     private Text layersPercentText;
     private GameObject labelsContainer;
+
+    // Controlador de la segunda funcionalidad AR: Laboratorio Interactivo de Armado
+    private ARBlockLabController blockLabController;
 
     // Sprites y fuentes
     private Font boldFont;
@@ -137,6 +147,24 @@ public class ARSolarPanelController : MonoBehaviour
         InitResources();
         BuildARUI();
         CreatePlacementReticle();
+
+        // Inicializar el Laboratorio Interactivo de Armado (segunda funcionalidad AR)
+        blockLabController = GetComponent<ARBlockLabController>();
+        if (blockLabController == null) blockLabController = gameObject.AddComponent<ARBlockLabController>();
+        blockLabController.Initialize(
+            raycastManager,
+            planeManager,
+            arCamera,
+            arCanvas,
+            boldFont,
+            regFont,
+            pillSprite,
+            knobSprite,
+            solarPanelPrefab,
+            inversorPrefab,
+            bateriaPrefab,
+            viviendaPrefab,
+            UpdateStatusBanner);
     }
 
     private void EnsureTrackedImageLibraryBound()
@@ -275,7 +303,29 @@ public class ARSolarPanelController : MonoBehaviour
     private void OnLogoRecognized()
     {
         if (currentState != ARFlowState.ScanningLogo) return;
-        SetFlowState(ARFlowState.ReadyToPlace);
+        SetFlowState(ARFlowState.ChooseMode);
+    }
+
+    public void OnSelectAnatomyModeClicked()
+    {
+        if (blockLabController != null) blockLabController.SetLabActive(false);
+        SetFlowState(placedPanelInstance != null && placedPanelInstance.activeSelf
+            ? ARFlowState.InspectingPanel
+            : ARFlowState.ReadyToPlace);
+    }
+
+    public void OnSelectBlockLabModeClicked()
+    {
+        if (placedPanelInstance != null) placedPanelInstance.SetActive(false);
+        SetFlowState(ARFlowState.BlockLabMode);
+        if (blockLabController != null) blockLabController.SetLabActive(true);
+    }
+
+    public void OnOpenModeMenuClicked()
+    {
+        if (blockLabController != null) blockLabController.SetLabActive(false);
+        if (placedPanelInstance != null) placedPanelInstance.SetActive(false);
+        SetFlowState(ARFlowState.ChooseMode);
     }
 
     private void SetFlowState(ARFlowState nextState)
@@ -283,6 +333,14 @@ public class ARSolarPanelController : MonoBehaviour
         currentState = nextState;
 
         if (scanFrameOverlay != null) scanFrameOverlay.SetActive(nextState == ARFlowState.ScanningLogo);
+        if (modeMenuOverlay != null) modeMenuOverlay.SetActive(nextState == ARFlowState.ChooseMode);
+        if (switchModesButtonGO != null)
+        {
+            switchModesButtonGO.SetActive(
+                nextState == ARFlowState.ReadyToPlace ||
+                nextState == ARFlowState.InspectingPanel ||
+                nextState == ARFlowState.BlockLabMode);
+        }
         if (placeButtonGO != null) placeButtonGO.SetActive(nextState == ARFlowState.ReadyToPlace);
         if (repositionButtonGO != null) repositionButtonGO.SetActive(nextState == ARFlowState.InspectingPanel);
         if (layersPanelRight != null) layersPanelRight.SetActive(nextState == ARFlowState.InspectingPanel);
@@ -295,7 +353,7 @@ public class ARSolarPanelController : MonoBehaviour
 
         if (planeManager != null)
         {
-            bool detectAndShowPlanes = (nextState == ARFlowState.ReadyToPlace);
+            bool detectAndShowPlanes = (nextState == ARFlowState.ReadyToPlace || nextState == ARFlowState.BlockLabMode);
             planeManager.enabled = detectAndShowPlanes;
             foreach (ARPlane plane in planeManager.trackables)
             {
@@ -309,12 +367,20 @@ public class ARSolarPanelController : MonoBehaviour
                 UpdateStatusBanner("📷 Apunta la cámara al logo de Sol Para Todos", new Color(0.06f, 0.16f, 0.28f, 0.90f));
                 break;
 
+            case ARFlowState.ChooseMode:
+                UpdateStatusBanner("✅ ¡Logo detectado! Elige una experiencia de Realidad Aumentada", new Color(0.05f, 0.28f, 0.22f, 0.94f));
+                break;
+
             case ARFlowState.ReadyToPlace:
-                UpdateStatusBanner("✅ ¡Logo detectado! Apunta a una mesa o piso liso y pulsa Colocar", new Color(0.05f, 0.26f, 0.20f, 0.92f));
+                UpdateStatusBanner("🧩 Examinación de Anatomía • Apunta a una mesa o piso liso y pulsa Colocar", new Color(0.05f, 0.26f, 0.20f, 0.92f));
                 break;
 
             case ARFlowState.InspectingPanel:
-                UpdateStatusBanner("🧩 Celda Solar colocada • Usa el deslizador derecho para separar capas", new Color(0.06f, 0.18f, 0.30f, 0.90f));
+                UpdateStatusBanner("🧩 Examinación de Anatomía • Usa el deslizador derecho para separar capas", new Color(0.06f, 0.18f, 0.30f, 0.90f));
+                break;
+
+            case ARFlowState.BlockLabMode:
+                // El banner lo gestiona ARBlockLabController
                 break;
         }
     }
@@ -692,11 +758,25 @@ public class ARSolarPanelController : MonoBehaviour
             "Btn_BackTo3D",
             "← Volver al Patio 3D",
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(30f, -24f), new Vector2(260f, 54f),
+            new Vector2(30f, -24f), new Vector2(250f, 54f),
             new Color(0.08f, 0.14f, 0.24f, 0.92f),
             new Color(0.0f, 0.84f, 1.0f, 0.85f),
             Color.white,
             OnBackToCourtyardClicked);
+
+        // 1b. Botón Superior Derecho: "☰ Modos AR" (permite alternar entre Anatomía y Laboratorio de Armado)
+        Button modesBtn = CreateGlassButton(
+            canvasGO.transform,
+            "Btn_ARModes",
+            "☰ Modos AR",
+            new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-30f, -24f), new Vector2(195f, 54f),
+            new Color(0.08f, 0.18f, 0.30f, 0.92f),
+            new Color(1.0f, 0.82f, 0.24f, 0.88f),
+            new Color(1.0f, 0.92f, 0.55f, 1f),
+            OnOpenModeMenuClicked);
+        switchModesButtonGO = modesBtn.gameObject;
+        switchModesButtonGO.SetActive(false);
 
         // 2. Banner Superior Central de Instrucciones
         GameObject bannerGO = new GameObject("AR_StatusBanner");
@@ -705,8 +785,8 @@ public class ARSolarPanelController : MonoBehaviour
         rtBanner.anchorMin = new Vector2(0.5f, 1f);
         rtBanner.anchorMax = new Vector2(0.5f, 1f);
         rtBanner.pivot = new Vector2(0.5f, 1f);
-        rtBanner.anchoredPosition = new Vector2(80f, -24f);
-        rtBanner.sizeDelta = new Vector2(880f, 56f);
+        rtBanner.anchoredPosition = new Vector2(18f, -24f);
+        rtBanner.sizeDelta = new Vector2(920f, 56f);
 
         statusBannerBg = bannerGO.AddComponent<Image>();
         statusBannerBg.sprite = pillSprite;
@@ -800,6 +880,104 @@ public class ARSolarPanelController : MonoBehaviour
 
         // 7. Contenedor de las 4 Etiquetas Flotantes
         BuildFloatingLayerBadges(canvasGO.transform);
+
+        // 8. Menú de 2 Funcionalidades AR (tras detectar el logo)
+        BuildModeMenuOverlay(canvasGO.transform);
+    }
+
+    private void BuildModeMenuOverlay(Transform parent)
+    {
+        modeMenuOverlay = new GameObject("AR_ModeChooserOverlay");
+        modeMenuOverlay.transform.SetParent(parent, false);
+        RectTransform rt = modeMenuOverlay.AddComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, -15f);
+        rt.sizeDelta = new Vector2(1140f, 340f);
+
+        // Tarjeta 1: Examinación de Anatomía de Panel Solar
+        CreateModeCardButton(
+            modeMenuOverlay.transform,
+            "Btn_ModeAnatomy",
+            "🧩 Examinación de Anatomía\nde Panel Solar",
+            "Coloca una celda solar sobre una mesa o el piso y separa sus 4 capas internas para ver cada pieza.",
+            new Vector2(-285f, 0f),
+            new Color(0.05f, 0.19f, 0.34f, 0.95f),
+            new Color(0.0f, 0.86f, 1.0f, 0.95f),
+            OnSelectAnatomyModeClicked);
+
+        // Tarjeta 2: Laboratorio Interactivo de Armado
+        CreateModeCardButton(
+            modeMenuOverlay.transform,
+            "Btn_ModeBlockLab",
+            "⚡ Laboratorio Interactivo\nde Armado",
+            "Instala el sistema solar por bloques (Panel, Inversor, Batería y Vivienda), conéctalos con cableado y verifica la energía.",
+            new Vector2(285f, 0f),
+            new Color(0.05f, 0.25f, 0.22f, 0.95f),
+            new Color(1.0f, 0.82f, 0.22f, 0.95f),
+            OnSelectBlockLabModeClicked);
+
+        modeMenuOverlay.SetActive(false);
+    }
+
+    private void CreateModeCardButton(
+        Transform parent, string name, string title, string subtitle,
+        Vector2 anchoredPos, Color bgColor, Color borderColor,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = new Vector2(530f, 290f);
+
+        Image img = go.AddComponent<Image>();
+        img.sprite = pillSprite;
+        img.type = Image.Type.Sliced;
+        img.color = bgColor;
+
+        Outline outline = go.AddComponent<Outline>();
+        outline.effectColor = borderColor;
+        outline.effectDistance = new Vector2(2.5f, -2.5f);
+
+        Button btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(onClick);
+
+        GameObject tGO = new GameObject("Title");
+        tGO.transform.SetParent(go.transform, false);
+        RectTransform rtT = tGO.AddComponent<RectTransform>();
+        rtT.anchorMin = new Vector2(0f, 0.50f);
+        rtT.anchorMax = new Vector2(1f, 1f);
+        rtT.offsetMin = new Vector2(22f, 4f);
+        rtT.offsetMax = new Vector2(-22f, -18f);
+        Text txtTitle = tGO.AddComponent<Text>();
+        txtTitle.text = title;
+        txtTitle.font = boldFont;
+        txtTitle.fontSize = 26;
+        txtTitle.fontStyle = FontStyle.Bold;
+        txtTitle.alignment = TextAnchor.MiddleCenter;
+        txtTitle.color = borderColor;
+        txtTitle.raycastTarget = false;
+
+        GameObject sGO = new GameObject("Subtitle");
+        sGO.transform.SetParent(go.transform, false);
+        RectTransform rtS = sGO.AddComponent<RectTransform>();
+        rtS.anchorMin = new Vector2(0f, 0f);
+        rtS.anchorMax = new Vector2(1f, 0.52f);
+        rtS.offsetMin = new Vector2(24f, 18f);
+        rtS.offsetMax = new Vector2(-24f, -4f);
+        Text txtSub = sGO.AddComponent<Text>();
+        txtSub.text = subtitle;
+        txtSub.font = regFont;
+        txtSub.fontSize = 17;
+        txtSub.alignment = TextAnchor.MiddleCenter;
+        txtSub.color = new Color(0.92f, 0.96f, 1.0f, 0.95f);
+        txtSub.raycastTarget = false;
     }
 
     private void BuildVerticalLayersSlider(Transform parent)
