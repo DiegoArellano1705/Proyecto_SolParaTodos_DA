@@ -45,7 +45,11 @@ public class ARSolarPanelController : MonoBehaviour
     [SerializeField] private GameObject solarPanelPrefab;
     [SerializeField] private GameObject inversorPrefab;
     [SerializeField] private GameObject bateriaPrefab;
-    [SerializeField] private GameObject viviendaPrefab;
+
+    [Header("Materiales Oficiales (Inversor y Batería)")]
+    [SerializeField] private Material matBlack;
+    [SerializeField] private Material matWhitePlastic;
+    [SerializeField] private Material matDisplay;
 
     [Tooltip("Escala del panel solar al colocarse sobre una mesa o el piso (metros).")]
     [SerializeField] private float placedPanelScale = 0.22f;
@@ -163,7 +167,9 @@ public class ARSolarPanelController : MonoBehaviour
             solarPanelPrefab,
             inversorPrefab,
             bateriaPrefab,
-            viviendaPrefab,
+            matBlack,
+            matWhitePlastic,
+            matDisplay,
             UpdateStatusBanner);
     }
 
@@ -912,7 +918,7 @@ public class ARSolarPanelController : MonoBehaviour
             modeMenuOverlay.transform,
             "Btn_ModeBlockLab",
             "⚡ Laboratorio Interactivo\nde Armado",
-            "Instala el sistema solar por bloques (Panel, Inversor, Batería y Vivienda), conéctalos con cableado y verifica la energía.",
+            "Instala el sistema solar por bloques (Panel Solar, Inversor y Batería 12V), conéctalos con cableado y verifica la energía.",
             new Vector2(285f, 0f),
             new Color(0.05f, 0.25f, 0.22f, 0.95f),
             new Color(1.0f, 0.82f, 0.22f, 0.95f),

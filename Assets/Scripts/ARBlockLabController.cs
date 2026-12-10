@@ -20,8 +20,7 @@ public class ARBlockLabController : MonoBehaviour
     {
         PanelSolar = 0,
         Inversor = 1,
-        Bateria = 2,
-        Vivienda = 3
+        Bateria = 2
     }
 
     private class PlacedBlock
@@ -45,11 +44,15 @@ public class ARBlockLabController : MonoBehaviour
         public List<GameObject> pulses = new List<GameObject>();
     }
 
-    [Header("Prefabs de los 4 Bloques del Sistema Solar")]
+    [Header("Prefabs de los 3 Bloques del Sistema Solar")]
     [SerializeField] private GameObject panelSolarPrefab;
     [SerializeField] private GameObject inversorPrefab;
     [SerializeField] private GameObject bateriaPrefab;
-    [SerializeField] private GameObject viviendaPrefab;
+
+    // Materiales oficiales de Assets/Materials para Inversor y Batería
+    private Material matBlackAsset;
+    private Material matWhitePlasticAsset;
+    private Material matDisplayAsset;
 
     // Referencias inyectadas por ARSolarPanelController
     private ARRaycastManager raycastManager;
@@ -82,8 +85,8 @@ public class ARBlockLabController : MonoBehaviour
 
     // UI del Laboratorio
     private GameObject labUIRoot;
-    private readonly Button[] blockButtons = new Button[4];
-    private readonly Image[] blockButtonBgs = new Image[4];
+    private readonly Button[] blockButtons = new Button[3];
+    private readonly Image[] blockButtonBgs = new Image[3];
     private Button cableModeButton;
     private Image cableModeBg;
     private Text cableModeText;
@@ -118,24 +121,21 @@ public class ARBlockLabController : MonoBehaviour
     {
         "1. ☀️ Panel",
         "2. ⚙️ Inversor",
-        "3. 🔋 Batería",
-        "4. 🏠 Vivienda"
+        "3. 🔋 Batería"
     };
 
     private static readonly string[] BlockFullNames =
     {
         "☀️ Panel Solar",
         "⚙️ Inversor DC/AC",
-        "🔋 Batería 12V",
-        "🏠 Vivienda"
+        "🔋 Batería 12V"
     };
 
     private static readonly float[] TargetTabletopSize =
     {
         0.24f, // Panel Solar (~24 cm)
         0.16f, // Inversor (~16 cm)
-        0.17f, // Batería (~17 cm)
-        0.30f  // Vivienda (~30 cm)
+        0.17f  // Batería (~17 cm)
     };
 
     public void Initialize(
@@ -150,7 +150,9 @@ public class ARBlockLabController : MonoBehaviour
         GameObject panelFallbackPrefab,
         GameObject invPrefab,
         GameObject batPrefab,
-        GameObject vivPrefab,
+        Material blackMat,
+        Material whitePlasticMat,
+        Material displayMat,
         System.Action<string, Color> bannerCallback)
     {
         raycastManager = raycastMgr;
@@ -166,7 +168,9 @@ public class ARBlockLabController : MonoBehaviour
         if (panelSolarPrefab == null) panelSolarPrefab = panelFallbackPrefab;
         if (inversorPrefab == null) inversorPrefab = invPrefab;
         if (bateriaPrefab == null) bateriaPrefab = batPrefab;
-        if (viviendaPrefab == null) viviendaPrefab = vivPrefab;
+        matBlackAsset = blackMat;
+        matWhitePlasticAsset = whitePlasticMat;
+        matDisplayAsset = displayMat;
 
         InitMaterials();
         CreateLabReticle();
@@ -222,7 +226,7 @@ public class ARBlockLabController : MonoBehaviour
     {
         if (isCircuitVerified)
         {
-            updateBannerCallback?.Invoke("✅ ¡Instalación Correcta! Generando energía limpia (Panel ➔ Inversor ➔ Batería ➔ Vivienda)", new Color(0.05f, 0.42f, 0.22f, 0.95f));
+            updateBannerCallback?.Invoke("✅ ¡Instalación Correcta! Generando energía limpia (Panel ➔ Inversor ➔ Batería 12V)", new Color(0.05f, 0.42f, 0.22f, 0.95f));
         }
         else if (isCablingMode)
         {
@@ -235,13 +239,13 @@ public class ARBlockLabController : MonoBehaviour
                 updateBannerCallback?.Invoke("🔌 Modo Cableado: Toca un bloque origen y luego el bloque destino", new Color(0.08f, 0.24f, 0.38f, 0.94f));
             }
         }
-        else if (placedBlocks.Count < 4)
+        else if (placedBlocks.Count < 3)
         {
-            updateBannerCallback?.Invoke($"⚡ Laboratorio de Armado ({placedBlocks.Count}/4 bloques) • Apunta a la mesa/piso y elige un bloque abajo", new Color(0.06f, 0.16f, 0.28f, 0.92f));
+            updateBannerCallback?.Invoke($"⚡ Laboratorio de Armado ({placedBlocks.Count}/3 bloques) • Apunta a la mesa/piso y elige un bloque abajo", new Color(0.06f, 0.16f, 0.28f, 0.92f));
         }
         else
         {
-            updateBannerCallback?.Invoke("⚡ ¡4 bloques listos! Usa 🔌 Cablear para conectarlos en orden y pulsa ✅ Verificar", new Color(0.06f, 0.22f, 0.32f, 0.92f));
+            updateBannerCallback?.Invoke("⚡ ¡3 bloques listos! Usa 🔌 Cablear para conectarlos en orden y pulsa ✅ Verificar", new Color(0.06f, 0.22f, 0.32f, 0.92f));
         }
     }
 
@@ -357,7 +361,10 @@ public class ARBlockLabController : MonoBehaviour
         PanelExploder exploder = model.GetComponentInChildren<PanelExploder>(true);
         if (exploder != null) exploder.enabled = false;
 
-        // Normalizar tamaño para mesa/piso (~16–30 cm) y centrar al milímetro en (0, 0, 0) local
+        // Aplicar los materiales reales del patio 3D al Inversor y la Batería (evita que salgan blancos)
+        ApplyOfficialBlockMaterials(type, model);
+
+        // Normalizar tamaño para mesa/piso (~16–24 cm) y centrar al milímetro en (0, 0, 0) local
         NormalizeAndCenterChildModel(wrapper.transform, model, TargetTabletopSize[(int)type]);
 
         // Agregar BoxCollider al wrapper para selección y cableado táctil preciso
@@ -425,6 +432,57 @@ public class ARBlockLabController : MonoBehaviour
         model.transform.position += worldOffset;
     }
 
+    private void ApplyOfficialBlockMaterials(BlockType type, GameObject model)
+    {
+        if (type == BlockType.PanelSolar) return;
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Standard");
+
+        Material blackMat = matBlackAsset != null ? matBlackAsset : CreateLitMat(lit, new Color(0.08f, 0.09f, 0.11f, 1f), 0.15f, 0.45f);
+        Material whiteMat = matWhitePlasticAsset != null ? matWhitePlasticAsset : CreateLitMat(lit, new Color(0.90f, 0.92f, 0.95f, 1f), 0.05f, 0.65f);
+        Material displayMat = matDisplayAsset != null ? matDisplayAsset : CreateLitMat(lit, new Color(0.06f, 0.25f, 0.88f, 1f), 0.10f, 0.85f);
+
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+        if (type == BlockType.Bateria)
+        {
+            foreach (Renderer r in renderers)
+            {
+                if (r != null) r.sharedMaterial = blackMat;
+            }
+        }
+        else if (type == BlockType.Inversor)
+        {
+            foreach (Renderer r in renderers)
+            {
+                if (r == null) continue;
+                string n = r.gameObject.name.ToLowerInvariant();
+                if (n.Contains("display") && !n.Contains("borde"))
+                {
+                    r.sharedMaterial = displayMat;
+                }
+                else if (n.Contains("inversor"))
+                {
+                    r.sharedMaterial = whiteMat;
+                }
+                else
+                {
+                    r.sharedMaterial = blackMat;
+                }
+            }
+        }
+    }
+
+    private static Material CreateLitMat(Shader shader, Color baseCol, float metallic, float smoothness)
+    {
+        Material m = new Material(shader);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
+        else m.color = baseCol;
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+        return m;
+    }
+
     private GameObject GetPrefabForType(BlockType type)
     {
         switch (type)
@@ -432,7 +490,6 @@ public class ARBlockLabController : MonoBehaviour
             case BlockType.PanelSolar: return panelSolarPrefab;
             case BlockType.Inversor: return inversorPrefab;
             case BlockType.Bateria: return bateriaPrefab;
-            case BlockType.Vivienda: return viviendaPrefab;
             default: return null;
         }
     }
@@ -732,24 +789,18 @@ public class ARBlockLabController : MonoBehaviour
 
     private void OnVerifyCircuitClicked()
     {
-        if (placedBlocks.Count < 4)
+        if (placedBlocks.Count < 3)
         {
             InvalidateVerification();
-            updateBannerCallback?.Invoke($"⚠️ Faltan bloques ({placedBlocks.Count}/4). Coloca Panel, Inversor, Batería y Vivienda.", new Color(0.38f, 0.14f, 0.08f, 0.94f));
+            updateBannerCallback?.Invoke($"⚠️ Faltan bloques ({placedBlocks.Count}/3). Coloca Panel Solar, Inversor y Batería 12V.", new Color(0.38f, 0.14f, 0.08f, 0.94f));
             return;
         }
 
         bool hasPanelInversor = HasConnection(BlockType.PanelSolar, BlockType.Inversor);
         bool hasInversorBateria = HasConnection(BlockType.Inversor, BlockType.Bateria);
-        bool hasBateriaVivienda = HasConnection(BlockType.Bateria, BlockType.Vivienda);
-        bool hasInversorVivienda = HasConnection(BlockType.Inversor, BlockType.Vivienda);
-
-        // Detectar conexiones incorrectas (ej. Panel conectado directo a la Vivienda o a la Batería sin pasar por Inversor)
-        bool badDirectPanelHouse = HasConnection(BlockType.PanelSolar, BlockType.Vivienda);
         bool badDirectPanelBattery = HasConnection(BlockType.PanelSolar, BlockType.Bateria);
 
-        bool isValidFlow = hasPanelInversor && hasInversorBateria && (hasBateriaVivienda || hasInversorVivienda)
-                           && !badDirectPanelHouse && !badDirectPanelBattery;
+        bool isValidFlow = hasPanelInversor && hasInversorBateria && !badDirectPanelBattery;
 
         if (isValidFlow)
         {
@@ -773,16 +824,12 @@ public class ARBlockLabController : MonoBehaviour
         {
             InvalidateVerification();
             string hint;
-            if (badDirectPanelHouse)
-                hint = "❌ Error: El Panel genera DC y NO debe ir directo a la Vivienda. Conéctalo al Inversor.";
-            else if (badDirectPanelBattery)
-                hint = "❌ Error: Conecta primero el Panel Solar al Inversor (y el Inversor a la Batería).";
+            if (badDirectPanelBattery)
+                hint = "❌ Error: El Panel no debe ir directo a la Batería sin pasar por el Inversor. Borra cables y corrige.";
             else if (!hasPanelInversor)
                 hint = "⚠️ Falta conectar: ☀️ Panel Solar ➔ ⚙️ Inversor. Sigue modificando el cableado.";
-            else if (!hasInversorBateria)
-                hint = "⚠️ Falta conectar: ⚙️ Inversor ➔ 🔋 Batería 12V. Sigue modificando el cableado.";
             else
-                hint = "⚠️ Falta conectar la salida hacia la 🏠 Vivienda (desde Batería o Inversor).";
+                hint = "⚠️ Falta conectar: ⚙️ Inversor ➔ 🔋 Batería 12V. Sigue modificando el cableado.";
 
             updateBannerCallback?.Invoke(hint, new Color(0.38f, 0.16f, 0.06f, 0.95f));
         }
@@ -875,7 +922,7 @@ public class ARBlockLabController : MonoBehaviour
         rtRoot.anchorMax = Vector2.one;
         rtRoot.sizeDelta = Vector2.zero;
 
-        // 1. Dock Inferior con 4 botones de bloques + Cablear + Borrar Cables + Verificar
+        // 1. Dock Inferior con 3 botones de bloques (Panel, Inversor, Batería) + Cablear + Borrar Cables + Verificar
         GameObject dock = new GameObject("LabBottomDock");
         dock.transform.SetParent(labUIRoot.transform, false);
         RectTransform rtDock = dock.AddComponent<RectTransform>();
@@ -883,7 +930,7 @@ public class ARBlockLabController : MonoBehaviour
         rtDock.anchorMax = new Vector2(0.5f, 0f);
         rtDock.pivot = new Vector2(0.5f, 0f);
         rtDock.anchoredPosition = new Vector2(0f, 18f);
-        rtDock.sizeDelta = new Vector2(1420f, 84f);
+        rtDock.sizeDelta = new Vector2(1240f, 84f);
 
         Image dockBg = dock.AddComponent<Image>();
         dockBg.sprite = pillSprite;
@@ -894,13 +941,13 @@ public class ARBlockLabController : MonoBehaviour
         dockOut.effectColor = new Color(0.0f, 0.84f, 1.0f, 0.60f);
         dockOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-        float startX = -605f;
-        for (int i = 0; i < 4; i++)
+        float startX = -505f;
+        for (int i = 0; i < 3; i++)
         {
             BlockType captured = (BlockType)i;
             Button btn = CreateDockButton(
                 dock.transform, $"Btn_Block_{i}", BlockLabels[i],
-                new Vector2(startX + i * 195f, 0f), new Vector2(182f, 60f),
+                new Vector2(startX + i * 200f, 0f), new Vector2(188f, 60f),
                 new Color(0.08f, 0.22f, 0.36f, 0.95f),
                 new Color(0.0f, 0.84f, 1.0f, 0.80f),
                 Color.white,
@@ -912,7 +959,7 @@ public class ARBlockLabController : MonoBehaviour
         // Botón Cablear
         cableModeButton = CreateDockButton(
             dock.transform, "Btn_CableMode", "🔌 Cablear",
-            new Vector2(210f, 0f), new Vector2(180f, 60f),
+            new Vector2(105f, 0f), new Vector2(185f, 60f),
             new Color(0.18f, 0.24f, 0.38f, 0.95f),
             new Color(1.0f, 0.80f, 0.22f, 0.90f),
             new Color(1.0f, 0.92f, 0.55f, 1f),
@@ -923,7 +970,7 @@ public class ARBlockLabController : MonoBehaviour
         // Botón Borrar Cables
         clearCablesButton = CreateDockButton(
             dock.transform, "Btn_ClearCables", "🗑️ Cables",
-            new Vector2(395f, 0f), new Vector2(155f, 60f),
+            new Vector2(295f, 0f), new Vector2(165f, 60f),
             new Color(0.28f, 0.12f, 0.14f, 0.95f),
             new Color(0.95f, 0.42f, 0.42f, 0.85f),
             Color.white,
@@ -932,7 +979,7 @@ public class ARBlockLabController : MonoBehaviour
         // Botón Verificar
         verifyButton = CreateDockButton(
             dock.transform, "Btn_VerifyCircuit", "✅ Verificar",
-            new Vector2(585f, 0f), new Vector2(195f, 60f),
+            new Vector2(495f, 0f), new Vector2(205f, 60f),
             new Color(0.06f, 0.65f, 0.40f, 0.96f),
             new Color(0.30f, 1.0f, 0.68f, 0.95f),
             Color.white,
@@ -1179,7 +1226,7 @@ public class ARBlockLabController : MonoBehaviour
 
     private void RefreshBlockButtonStyles()
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
         {
             if (blockButtonBgs[i] == null) continue;
             bool isPlaced = placedBlocks.ContainsKey((BlockType)i);
